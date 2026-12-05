@@ -72,3 +72,15 @@ def test_untracked_topic_and_duplicate_track_errors(client: TestClient) -> None:
         "/readings", json={"topic": "home/kitchen/fridge/temp", "value": "not-a-number"}
     )
     assert invalid.status_code == 422
+
+
+def test_delete_track_and_missing_track(client: TestClient) -> None:
+    created = client.post("/tracks", json={"topic_filter": "home/kitchen/fridge/temp"})
+    track_id = created.json()["id"]
+
+    deleted = client.delete(f"/tracks/{track_id}")
+    assert deleted.status_code == 204
+    assert client.get("/tracks").json() == []
+
+    missing = client.delete(f"/tracks/{track_id}")
+    assert missing.status_code == 404

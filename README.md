@@ -5,7 +5,7 @@ Minimal FastAPI + PostgreSQL + Alembic + MQTT Worker service for tracking MQTT t
 ## Architecture
 
 - **`api`** (`app/main.py`): FastAPI REST service for managing `tracks` and querying `readings`.
-- **`worker`** (`app/worker.py`): Decoupled MQTT consumer subscribed to `#` that matches incoming topics against `tracks` and stores readings in PostgreSQL.
+- **`worker`** (`app/worker.py`): Decoupled MQTT consumer that dynamically subscribes to registered `tracks` and stores matching readings in PostgreSQL.
 - **`db`** (`postgres:16-alpine`): Relational storage with Alembic migrations.
 - **`mosquitto`** (`eclipse-mosquitto:2`): Local dev/test MQTT broker on port `1883` (in production, point `MQTT_BROKER_HOST` and `MQTT_BROKER_PORT` to your external broker).
 

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -32,3 +32,17 @@ def list_tracks(db: Session = Depends(get_db)) -> list[Track]:
     """List all registered topic filters."""
     stmt = select(Track).order_by(Track.id.asc())
     return list(db.scalars(stmt).all())
+
+
+@router.delete("/{track_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_track(track_id: int, db: Session = Depends(get_db)) -> Response:
+    """Delete a track and its associated readings."""
+    track = db.get(Track, track_id)
+    if track is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Track not found",
+        )
+    db.delete(track)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

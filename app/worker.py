@@ -3,9 +3,12 @@ import logging
 import time
 
 import paho.mqtt.client as mqtt
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import SessionLocal
+from app.models import Track
 from app.telemetry import record_reading
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -40,12 +43,25 @@ def process_mqtt_message(topic: str, payload: bytes) -> bool:
     return True
 
 
-def _on_connect(client: mqtt.Client, _userdata, _flags, reason_code, _properties=None) -> None:
+def sync_subscriptions(client: mqtt.Client, db: Session, subscribed: set[str]) -> set[str]:
+    """Subscribe to new tracks and unsubscribe from removed tracks."""
+    desired = set(db.scalars(select(Track.topic_filter)).all())
+    for topic_filter in sorted(desired - subscribed):
+        client.subscribe(topic_filter)
+        logger.info("Subscribed to '%s'", topic_filter)
+    for topic_filter in sorted(subscribed - desired):
+        client.unsubscribe(topic_filter)
+        logger.info("Unsubscribed from '%s'", topic_filter)
+    return desired
+
+
+def _on_connect(client: mqtt.Client, userdata: dict, _flags, reason_code, _properties=None) -> None:
     if reason_code != 0:
         logger.error("MQTT connection failed with code %s", reason_code)
         return
-    client.subscribe("#")
-    logger.info("Subscribed to '#' on %s:%s", settings.mqtt_broker_host, settings.mqtt_broker_port)
+    with SessionLocal() as db:
+        userdata["subscribed"] = sync_subscriptions(client, db, set())
+    logger.info("Connected to %s:%s", settings.mqtt_broker_host, settings.mqtt_broker_port)
 
 
 def _on_message(_client: mqtt.Client, _userdata, msg: mqtt.MQTTMessage) -> None:
@@ -53,18 +69,30 @@ def _on_message(_client: mqtt.Client, _userdata, msg: mqtt.MQTTMessage) -> None:
 
 
 def run_worker() -> None:
-    """Connect to the configured MQTT broker and process messages forever."""
-    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+    """Connect to the MQTT broker, sync track subscriptions, and process messages."""
+    state: dict[str, set[str]] = {"subscribed": set()}
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, userdata=state)
     client.on_connect = _on_connect
     client.on_message = _on_message
 
     while True:
         try:
             client.connect(settings.mqtt_broker_host, settings.mqtt_broker_port, keepalive=60)
-            client.loop_forever()
+            break
         except OSError as exc:
             logger.warning("Broker unavailable (%s), retrying in 3s...", exc)
             time.sleep(3)
+
+    client.loop_start()
+    try:
+        while True:
+            time.sleep(settings.mqtt_sync_interval_seconds)
+            if not client.is_connected():
+                continue
+            with SessionLocal() as db:
+                state["subscribed"] = sync_subscriptions(client, db, state["subscribed"])
+    finally:
+        client.loop_stop()
 
 
 if __name__ == "__main__":
