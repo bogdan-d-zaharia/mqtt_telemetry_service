@@ -3,44 +3,22 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Reading, Track
-from app.mqtt_match import topic_matches_filter
+from app.models import Reading
 from app.schemas import ReadingCreate, ReadingRead
+from app.telemetry import record_reading
 
 router = APIRouter(prefix="/readings", tags=["readings"])
-
-
-def _find_matching_track(db: Session, topic: str) -> Track | None:
-    tracks = db.scalars(select(Track).order_by(Track.id.asc())).all()
-    for track in tracks:
-        if topic_matches_filter(topic, track.topic_filter):
-            return track
-    return None
 
 
 @router.post("", response_model=ReadingRead, status_code=status.HTTP_201_CREATED)
 def create_reading(payload: ReadingCreate, db: Session = Depends(get_db)) -> Reading:
     """Store a telemetry reading if its topic matches an active track."""
-    topic = payload.topic.strip()
-    track = _find_matching_track(db, topic)
-    if track is None:
+    reading = record_reading(db, payload.topic, payload.value, payload.recorded_at)
+    if reading is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="No active track matches this topic",
         )
-
-    reading_kwargs: dict = {
-        "track_id": track.id,
-        "topic": topic,
-        "value": payload.value,
-    }
-    if payload.recorded_at is not None:
-        reading_kwargs["recorded_at"] = payload.recorded_at
-
-    reading = Reading(**reading_kwargs)
-    db.add(reading)
-    db.commit()
-    db.refresh(reading)
     return reading
 
 
