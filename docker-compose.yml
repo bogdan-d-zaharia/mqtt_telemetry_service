@@ -38,8 +38,6 @@ services:
     command: ["python", "-m", "app.worker"]
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-telemetry}:${POSTGRES_PASSWORD:-telemetry}@db:5432/${POSTGRES_DB:-telemetry}
-      MQTT_BROKER_HOST: mosquitto
-      MQTT_BROKER_PORT: "1883"
     depends_on:
       db:
         condition: service_healthy
