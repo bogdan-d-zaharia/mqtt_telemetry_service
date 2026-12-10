@@ -37,3 +37,23 @@ class ReadingRead(BaseModel):
     topic: str
     value: float
     recorded_at: datetime
+
+
+class DeviceConfigUpdate(BaseModel):
+    """Atomic payload for configuring the device's MQTT broker."""
+
+    broker_host: str = Field(..., min_length=1, max_length=255)
+    broker_port: int = Field(default=1883, ge=1, le=65535)
+    broker_username: str | None = Field(default=None, max_length=255)
+    broker_password: str | None = Field(default=None, max_length=255)
+
+
+class DeviceConfigRead(BaseModel):
+    """Public device configuration returned by GET /config (excludes password)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    broker_host: str
+    broker_port: int
+    broker_username: str | None
+    updated_at: datetime

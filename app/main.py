@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.routers import health, readings, tracks
+from app.routers import config, health, readings, tracks
 
 app = FastAPI(
     title="MQTT Telemetry Service",
@@ -9,5 +9,6 @@ app = FastAPI(
 )
 
 app.include_router(health.router)
+app.include_router(config.router)
 app.include_router(tracks.router)
 app.include_router(readings.router)
