@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db import get_db
+from app.db import get_db, notify_change
 from app.models import Track
 from app.schemas import TrackCreate, TrackRead
 
@@ -16,6 +16,7 @@ def create_track(payload: TrackCreate, db: Session = Depends(get_db)) -> Track:
     track = Track(topic_filter=payload.topic_filter.strip())
     db.add(track)
     try:
+        notify_change(db)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -44,5 +45,6 @@ def delete_track(track_id: int, db: Session = Depends(get_db)) -> Response:
             detail="Track not found",
         )
     db.delete(track)
+    notify_change(db)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db import get_db
+from app.db import get_db, notify_change
 from app.models import DeviceConfig
 from app.schemas import DeviceConfigRead, DeviceConfigUpdate
 
@@ -37,6 +37,7 @@ def update_config(
     if payload.broker_password is not None:
         config.broker_password = payload.broker_password
 
+    notify_change(db)
     db.commit()
     db.refresh(config)
     return config

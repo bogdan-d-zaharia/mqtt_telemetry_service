@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.settings import settings
@@ -20,3 +20,8 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def notify_change(db: Session) -> None:
+    """Emit a PostgreSQL NOTIFY event so listeners react to config/track changes."""
+    db.execute(text("NOTIFY on_change"))
