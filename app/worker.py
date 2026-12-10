@@ -6,7 +6,7 @@ import paho.mqtt.client as mqtt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import settings
+from app.settings import settings
 from app.db import SessionLocal
 from app.models import Track
 from app.telemetry import record_reading

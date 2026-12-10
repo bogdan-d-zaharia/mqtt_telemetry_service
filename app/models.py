@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Float, ForeignKey, Index, String
+from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -46,3 +46,18 @@ class Reading(Base):
     )
 
     track: Mapped["Track"] = relationship(back_populates="readings")
+
+
+class DeviceConfig(Base):
+    """Singleton device configuration for connecting to the target MQTT broker."""
+
+    __tablename__ = "device_config"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    broker_host: Mapped[str] = mapped_column(String(255), nullable=False)
+    broker_port: Mapped[int] = mapped_column(Integer, nullable=False, default=1883)
+    broker_username: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    broker_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )

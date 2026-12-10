@@ -84,3 +84,34 @@ def test_delete_track_and_missing_track(client: TestClient) -> None:
 
     missing = client.delete(f"/tracks/{track_id}")
     assert missing.status_code == 404
+
+
+def test_device_config_get_and_put(client: TestClient) -> None:
+    assert client.get("/config").status_code == 404
+
+    created = client.put(
+        "/config",
+        json={
+            "broker_host": "192.168.1.50",
+            "broker_port": 1883,
+            "broker_username": "iAmTheChosenOne",
+            "broker_password": "secret",
+        },
+    )
+    assert created.status_code == 200
+    body = created.json()
+    assert body["broker_host"] == "192.168.1.50"
+    assert body["broker_username"] == "iAmTheChosenOne"
+    assert "broker_password" not in body
+
+    updated = client.put(
+        "/config",
+        json={"broker_host": "192.168.1.50", "broker_port": 1884, "broker_username": "iAmTheChosenOne"},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["broker_port"] == 1884
+
+    fetched = client.get("/config")
+    assert fetched.status_code == 200
+    assert fetched.json()["broker_port"] == 1884
+    assert "broker_password" not in fetched.json()
